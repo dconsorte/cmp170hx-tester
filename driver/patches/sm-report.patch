@@ -1,0 +1,77 @@
+# sm-report.patch: one log line per CMP 170HX with SMs on, SM ceiling, and why any are off.
+# Read-only. License: GPL v2.
+--- a/src/nvidia/src/kernel/gpu/gsp/kernel_gsp.c
++++ b/src/nvidia/src/kernel/gpu/gsp/kernel_gsp.c
+@@ -299,6 +299,63 @@
+     return unlockBytes;
+ }
+ 
++//
++// CMP 170HX SM report. Reads fuse status only, writes nothing.
++//
++// One log line per card says how many SMs are on, how many the die could have,
++// and why the others are off: disabled by fuse although the silicon is good, or
++// held off at run time (a RECONFIG mask or latch that the override above did
++// not clear). Each TPC holds 2 SMs.
++//
++static void
++_kgspCmpSmReport(OBJGPU *pGpu)
++{
++    static const NvU32 tpcDefectiveReg[8] = {
++        0x008205c8U, 0x00820508U, 0x0082050cU, 0x00820514U,
++        0x00820564U, 0x008205acU, 0x00820b84U, 0x00820b80U
++    };
++    NvU32 gpcStatus    = GPU_REG_RD32(pGpu, 0x00820c1cU);
++    NvU32 gpcDisable   = GPU_REG_RD32(pGpu, 0x00820350U);
++    NvU32 gpcDefective = GPU_REG_RD32(pGpu, 0x008205c4U);
++    NvU32 on = 0, ceiling = 0, fused = 0, runtime = 0, badOn = 0;
++    NvU32 invalid = (gpcStatus | gpcDisable | gpcDefective) & ~0xffU;
++    NvU32 gpc;
++
++    for (gpc = 0; gpc < 8; gpc++)
++    {
++        NvU32 tpcStatus    = GPU_REG_RD32(pGpu, 0x00820c38U + gpc * 4U);
++        NvU32 tpcDisable   = GPU_REG_RD32(pGpu, 0x00820760U + gpc * 4U);
++        NvU32 tpcDefective = GPU_REG_RD32(pGpu, tpcDefectiveReg[gpc]);
++        NvU32 good, live, offByFuse;
++
++        invalid |= (tpcStatus | tpcDisable | tpcDefective) & ~0xffU;
++
++        good      = (gpcDefective & NVBIT32(gpc)) ? 0U : (~tpcDefective & 0xffU);
++        live      = (gpcStatus & NVBIT32(gpc)) ? 0U : (~tpcStatus & 0xffU);
++        offByFuse = (gpcDisable & NVBIT32(gpc)) ? 0xffU : (tpcDisable & 0xffU);
++
++        on      += 2U * nvPopCount32(live);
++        ceiling += 2U * nvPopCount32(good);
++        badOn   += 2U * nvPopCount32(live & ~good);
++        fused   += 2U * nvPopCount32(good & ~live & offByFuse);
++        runtime += 2U * nvPopCount32(good & ~live & ~offByFuse);
++    }
++
++    if (invalid != 0U)
++    {
++        NV_PRINTF(LEVEL_ERROR,
++                  "SEC2_DEBUG: SM report %04x:%02x:%02x: fuse status not readable\n",
++                  gpuGetDomain(pGpu), gpuGetBus(pGpu), gpuGetDevice(pGpu));
++        return;
++    }
++
++    NV_PRINTF(LEVEL_ERROR,
++              "SEC2_DEBUG: SM report %04x:%02x:%02x: on=%u ceiling=%u "
++              "off_by_fuse=%u off_at_runtime=%u defective_on=%u\n",
++              gpuGetDomain(pGpu), gpuGetBus(pGpu), gpuGetDevice(pGpu),
++              on, ceiling, fused, runtime, badOn);
++}
++
+ #include "crashcat/crashcat_report.h"
+ 
+ #include "kernel/gpu/oob/kernel_oob.h"
+@@ -5811,6 +5868,8 @@
+             }
+         }
+ 
++        _kgspCmpSmReport(pGpu);
++
+ 
+         {
+             #define PCIE_GEN2_LINK_CAP_ADDR         0x00088084U

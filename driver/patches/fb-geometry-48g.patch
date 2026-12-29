@@ -1,0 +1,185 @@
+# fb-geometry-48g.patch: 48 GiB for a 10 GB CMP 170HX (0x2082) with all 12 FB partitions active and clean, else 40 GiB.
+# Applies after fb-geometry-80g.patch and sm-report.patch. License: GPL v2.
+--- a/src/nvidia/src/kernel/gpu/gsp/kernel_gsp.c
++++ b/src/nvidia/src/kernel/gpu/gsp/kernel_gsp.c
+@@ -300,6 +300,118 @@
+ }
+ 
+ //
++// Per-card FB geometry for the 10 GB CMP 170HX (0x2082).
++//
++// These cards have 4 GiB behind each FB partition: 10 active = 40 GiB, the
++// value used for every 10 GB card until now. A die with all 12 partitions
++// active has 48 GiB. That takes all of the following, else 40 GiB is kept:
++//   - all 12 partitions active in the FBP, FBPA, FBIO and ROP_L2 fuses, in
++//     STATUS_FBP and in FBPA_NUM_ACTIVE;
++//   - nothing marked defective, including ROP_L2 (the ECC setup in this driver
++//     expects a clean L2);
++//   - the card was sized for 12 partitions by devinit (12 GiB, LMR 0x308), or
++//     the 48 GiB values of an earlier init are still in place.
++// The fuses only say the partitions are enabled. They cannot prove that the
++// memory behind them works, so a 48 GiB card needs a full memory test.
++//
++// CmpFbGeometry works as for the 8 GB card. Reads registers only.
++//
++#define CMP_FBGEOM10_LEGACY_BYTES       0x0000000A00000000ULL
++#define CMP_FBGEOM10_STOCK_BYTES        0x0000000300000000ULL
++#define CMP_FBGEOM10_48G_BYTES          0x0000000C00000000ULL
++#define CMP_FBGEOM10_CFG1_UNLOCK        0x02669000U
++#define CMP_FBGEOM10_LMR_LEGACY         0x0000028AU
++#define CMP_FBGEOM10_LMR_STOCK          0x00000308U
++#define CMP_FBGEOM10_LMR_48G            0x0000030AU
++
++static NvU64
++_kgspCmpFbGeometrySelect10g(OBJGPU *pGpu, NvU64 preFbSize, NvU32 *pLmrValue)
++{
++    // Every one of these must read 0 on a full, clean die.
++    static const struct { NvU32 addr; const char *pName; } mustBeZero[] = {
++        { 0x00820364U, "FBP_DISABLE" },     { 0x00820368U, "FBPA_DISABLE" },
++        { 0x0082036cU, "FBIO_DISABLE" },    { 0x008202c4U, "ROP_L2_DISABLE" },
++        { 0x00820d38U, "STATUS_FBP" },      { 0x008205ccU, "FBP_DEFECTIVE" },
++        { 0x008205d0U, "FBPA_DEFECTIVE" },  { 0x008205d4U, "FBIO_DEFECTIVE" },
++        { 0x008205e8U, "ROP_L2_DEFECTIVE" },{ 0x00820234U, "FBP_DISABLE_CP" },
++        { 0x00820454U, "FBPA_DISABLE_CP" }, { 0x008202e4U, "ROP_L2_DISABLE_CP" },
++    };
++    const NvU32 pciDomain = gpuGetDomain(pGpu);
++    const NvU32 pciBus    = gpuGetBus(pGpu);
++    const NvU32 pciDevice = gpuGetDevice(pGpu);
++    NvU32 mode = CMP_FBGEOM_MODE_AUTO;
++    NvU32 lmrPre, cfg1Pre, numActive, i;
++
++    if (osReadRegistryDword(pGpu, CMP_FBGEOM_REGKEY, &mode) != NV_OK)
++        mode = CMP_FBGEOM_MODE_AUTO;
++
++    if ((mode != CMP_FBGEOM_MODE_AUTO) && (mode != CMP_FBGEOM_MODE_DRYRUN))
++    {
++        NV_PRINTF(LEVEL_ERROR,
++                  "SEC2_DEBUG: FB geometry %04x:%02x:%02x: 40 GiB, %s=%u\n",
++                  pciDomain, pciBus, pciDevice, CMP_FBGEOM_REGKEY, mode);
++        return 0;
++    }
++
++    if ((preFbSize != CMP_FBGEOM10_STOCK_BYTES) && (preFbSize != CMP_FBGEOM10_48G_BYTES))
++    {
++        NV_PRINTF(LEVEL_ERROR,
++                  "SEC2_DEBUG: FB geometry %04x:%02x:%02x: 40 GiB, pre-unlock FB "
++                  "0x%llx is not a 12-partition size\n",
++                  pciDomain, pciBus, pciDevice, preFbSize);
++        return 0;
++    }
++
++    for (i = 0; i < NV_ARRAY_ELEMENTS(mustBeZero); i++)
++    {
++        NvU32 value = GPU_REG_RD32(pGpu, mustBeZero[i].addr);
++
++        if (value != 0U)
++        {
++            NV_PRINTF(LEVEL_ERROR,
++                      "SEC2_DEBUG: FB geometry %04x:%02x:%02x: 40 GiB, %s is 0x%08x, "
++                      "48 GiB needs all 12 FBP active and clean\n",
++                      pciDomain, pciBus, pciDevice, mustBeZero[i].pName, value);
++            return 0;
++        }
++    }
++
++    lmrPre    = GPU_REG_RD32(pGpu, CMP_FBGEOM_MMU_LMR);
++    cfg1Pre   = GPU_REG_RD32(pGpu, CMP_FBGEOM_FBPA_CFG1);
++    numActive = GPU_REG_RD32(pGpu, CMP_FBGEOM_FBPA_NUM_ACTIVE);
++
++    if ((numActive != CMP_FBGEOM_NUM_FBP) ||
++        !(((preFbSize == CMP_FBGEOM10_STOCK_BYTES) &&
++           (lmrPre == CMP_FBGEOM10_LMR_STOCK) && (cfg1Pre == CMP_FBGEOM_CFG1_STOCK)) ||
++          ((preFbSize == CMP_FBGEOM10_48G_BYTES) &&
++           (lmrPre == CMP_FBGEOM10_LMR_48G) && (cfg1Pre == CMP_FBGEOM10_CFG1_UNLOCK))))
++    {
++        NV_PRINTF(LEVEL_ERROR,
++                  "SEC2_DEBUG: FB geometry %04x:%02x:%02x: 40 GiB, FB 0x%llx LMR 0x%08x "
++                  "CFG1 0x%08x NUM_ACTIVE %u is not a known 12-partition state\n",
++                  pciDomain, pciBus, pciDevice, preFbSize, lmrPre, cfg1Pre, numActive);
++        return 0;
++    }
++
++    if (mode == CMP_FBGEOM_MODE_DRYRUN)
++    {
++        NV_PRINTF(LEVEL_ERROR,
++                  "SEC2_DEBUG: FB geometry %04x:%02x:%02x: 40 GiB, dry run; this card "
++                  "qualifies for 48 GiB (LMR 0x%08x)\n",
++                  pciDomain, pciBus, pciDevice, CMP_FBGEOM10_LMR_48G);
++        return 0;
++    }
++
++    NV_PRINTF(LEVEL_ERROR,
++              "SEC2_DEBUG: FB geometry %04x:%02x:%02x: 12 of 12 FBP active "
++              "-> 48 GiB, LMR 0x%08x\n",
++              pciDomain, pciBus, pciDevice, CMP_FBGEOM10_LMR_48G);
++
++    *pLmrValue = CMP_FBGEOM10_LMR_48G;
++    return CMP_FBGEOM10_48G_BYTES;
++}
++
++//
+ // CMP 170HX SM report. Reads fuse status only, writes nothing.
+ //
+ // One log line per card says how many SMs are on, how many the die could have,
+@@ -5812,8 +5924,20 @@
+             }
+             else
+             {
+-                cfg1Value = 0x02669000U;
+-                lmrValue  = 0x0000028AU;
++                cfg1Value = CMP_FBGEOM10_CFG1_UNLOCK;
++                lmrValue  = CMP_FBGEOM10_LMR_LEGACY;
++                if (pKernelGsp->bCmpFbGeometryBootFailed)
++                {
++                    NV_PRINTF(LEVEL_ERROR,
++                              "SEC2_DEBUG: FB geometry %04x:%02x:%02x: 40 GiB, the "
++                              "48 GiB boot attempt failed\n",
++                              gpuGetDomain(pGpu), gpuGetBus(pGpu), gpuGetDevice(pGpu));
++                }
++                else
++                {
++                    pKernelGsp->cmpFbGeometryBytes =
++                        _kgspCmpFbGeometrySelect10g(pGpu, cmpPreUnlockFbSize, &lmrValue);
++                }
+             }
+ 
+             GPU_REG_WR32(pGpu, 0x0082381cU, 0x88888888U);
+@@ -5829,13 +5953,14 @@
+                 if ((cfg1Back != cfg1Value) || (lmrBack != lmrValue))
+                 {
+                     NV_PRINTF(LEVEL_ERROR,
+-                              "SEC2_DEBUG: FB geometry %04x:%02x:%02x: 80 GiB values did "
+-                              "not read back (CFG1=0x%08x LMR=0x%08x), back to the legacy "
+-                              "64 GiB values\n",
++                              "SEC2_DEBUG: FB geometry %04x:%02x:%02x: larger-size values "
++                              "did not read back (CFG1=0x%08x LMR=0x%08x), back to the "
++                              "legacy 64 or 40 GiB values\n",
+                               gpuGetDomain(pGpu), gpuGetBus(pGpu), gpuGetDevice(pGpu),
+                               cfg1Back, lmrBack);
+                     pKernelGsp->cmpFbGeometryBytes = 0;
+-                    lmrValue = CMP_FBGEOM_LMR_LEGACY;
++                    lmrValue = (devId == SEC2_POSTBL_TIMING_CMP_170HX_8GB_PCI_DEVICE_ID)
++                                   ? CMP_FBGEOM_LMR_LEGACY : CMP_FBGEOM10_LMR_LEGACY;
+                     GPU_REG_WR32(pGpu, CMP_FBGEOM_MMU_LMR, lmrValue);
+                 }
+             }
+@@ -6214,8 +6339,8 @@
+     if ((status != NV_OK) && (pKernelGsp->cmpFbGeometryBytes != 0))
+     {
+         NV_PRINTF(LEVEL_ERROR,
+-                  "SEC2_DEBUG: FB geometry %04x:%02x:%02x: GSP boot failed at 80 GiB "
+-                  "(0x%x), a retry uses the legacy 64 GiB values\n",
++                  "SEC2_DEBUG: FB geometry %04x:%02x:%02x: GSP boot failed at the "
++                  "larger size (0x%x), a retry uses the legacy 64 or 40 GiB values\n",
+                   gpuGetDomain(pGpu), gpuGetBus(pGpu), gpuGetDevice(pGpu), status);
+         pKernelGsp->bCmpFbGeometryBootFailed = NV_TRUE;
+         pKernelGsp->cmpFbGeometryBytes = 0;
+@@ -8349,7 +8474,7 @@
+                 &pGSCI->fbRegionInfoParams;
+             NvU64 targetFbBytes = (devId == SEC2_POSTBL_TIMING_CMP_170HX_8GB_PCI_DEVICE_ID)
+                                     ? 0x0000001000000000ULL
+-                                    : 0x0000000A00000000ULL;
++                                    : CMP_FBGEOM10_LEGACY_BYTES;
+             NvU32 numRegions = pFbRegionInfoParams->numFBRegions;
+             KernelGsp *pKernelGspGeom = GPU_GET_KERNEL_GSP(pGpu);
+ 

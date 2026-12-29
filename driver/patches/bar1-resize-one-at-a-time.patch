@@ -1,0 +1,64 @@
+--- a/kernel-open/nvidia/nv-pci.c
++++ b/kernel-open/nvidia/nv-pci.c
+@@ -484,6 +484,37 @@
+ #endif
+ }
+ 
++/*
++ * GPUs are probed in parallel, but moving one GPU's BARs changes bridge windows
++ * it may share with another GPU. Two resizes at once can leave a card's BAR1
++ * register different from the kernel's record, or leave both cards without a
++ * BAR1. So only one GPU may move its BARs at a time.
++ *
++ * This is a private lock on purpose: a sysfs rescan already holds
++ * pci_lock_rescan_remove() when it calls probe(), so taking that one here
++ * would deadlock.
++ */
++static DEFINE_MUTEX(nv_bar_resize_lock);
++
++/* Compare the BAR1 address in the card's own register with the kernel's record. */
++static void nv_cmp_check_bar1(struct pci_dev *pci_dev)
++{
++    struct pci_bus_region region;
++    u32 lo = 0, hi = 0;
++    u64 reg;
++
++    pcibios_resource_to_bus(pci_dev->bus, &region, &pci_dev->resource[NV_GPU_BAR1]);
++    pci_read_config_dword(pci_dev, PCI_BASE_ADDRESS_1, &lo);
++    pci_read_config_dword(pci_dev, PCI_BASE_ADDRESS_2, &hi);
++    reg = ((u64)hi << 32) | (lo & PCI_BASE_ADDRESS_MEM_MASK);
++
++    nv_printf(NV_DBG_ERRORS,
++        "NVRM: CMP BAR1 %04x:%02x:%02x: one at a time, card=0x%llx kernel=0x%llx %s\n",
++        NV_PCI_DOMAIN_NUMBER(pci_dev), NV_PCI_BUS_NUMBER(pci_dev),
++        NV_PCI_SLOT_NUMBER(pci_dev), reg, (u64)region.start,
++        (reg == region.start) ? "match" : "MISMATCH");
++}
++
+ static void nv_cmp_unlock_bar1_resize(struct pci_dev *pci_dev)
+ {
+ #if defined(NV_PCI_REBAR_GET_POSSIBLE_SIZES_PRESENT)
+@@ -2201,6 +2232,7 @@
+     nv_linux_state_t *nvl = NULL;
+     unsigned int i, j;
+     int flags = 0;
++    int bar_rc;
+     nvidia_stack_t *sp = NULL;
+     NV_STATUS status;
+     NvU8 regs_bar_index = nv_bar_index_to_os_bar_index(pci_dev,
+@@ -2397,9 +2429,14 @@
+         !nv_pci_validate_bars(pci_dev, /* only_bar0 = */ NV_FALSE))
+         goto err_zero_dev;
+ 
++    mutex_lock(&nv_bar_resize_lock);
+     nv_cmp_unlock_bar1_resize(pci_dev);
++    bar_rc = nv_resize_pcie_bars(pci_dev);
++    if (bar_rc == 0 && (pci_dev->device == 0x20C2 || pci_dev->device == 0x2082))
++        nv_cmp_check_bar1(pci_dev);
++    mutex_unlock(&nv_bar_resize_lock);
+ 
+-    if (nv_resize_pcie_bars(pci_dev)) {
++    if (bar_rc) {
+         nv_printf(NV_DBG_ERRORS,
+             "NVRM: Fatal Error while attempting to resize PCIe BARs.\n");
+         goto err_zero_dev;

@@ -1,0 +1,19 @@
+[Unit]
+Description=CMP 170HX buying check
+Conflicts=getty@tty1.service
+Wants=results.mount
+After=getty@tty1.service local-fs.target results.mount
+
+[Service]
+Type=idle
+ExecStart=/usr/bin/python3 -B /opt/cmpbuy/cmpbuy.py
+StandardInput=tty-force
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+Restart=always
+Environment=TERM=linux HOME=/root
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CMP 170HX Tester - check a used card's memory and cores before you buy</title>
+<meta name="description" content="Free bootable USB tester for the NVIDIA CMP 170HX. In about 4 minutes it checks the unlocked 40 or 64 GB of memory, counts working cores (SMs), shows 80 GB potential, and scores the card BUY, SKIP or RETEST.">
+<meta name="keywords" content="CMP 170HX tester, test CMP 170HX before buying, CMP 170HX memory test, CMP 170HX VRAM test, used CMP 170HX, CMP 170HX 64GB, CMP 170HX 80GB, CMP 170HX 40GB, CMP 170HX SM count, CMP 170HX stress test, bootable GPU memory test, GA100 memory test, buy CMP 170HX, CMP 170HX scam, used mining GPU test">
+<link rel="canonical" href="https://dconsorte.github.io/cmp170hx-tester/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="CMP 170HX Tester - check a used card&#x27;s memory and cores before you buy">
+<meta property="og:description" content="Free bootable USB tester for the NVIDIA CMP 170HX. In about 4 minutes it checks the unlocked 40 or 64 GB of memory, counts working cores (SMs), shows 80 GB potential, and scores the card BUY, SKIP or RETEST.">
+<meta property="og:url" content="https://dconsorte.github.io/cmp170hx-tester/">
+<meta name="twitter:card" content="summary">
+<meta name="robots" content="index,follow">
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+         line-height: 1.6; max-width: 820px; margin: 0 auto; padding: 1.5rem; }
+  h1 { font-size: 1.8rem; line-height: 1.2; }
+  h2 { margin-top: 2rem; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  pre { background: #8882; padding: 1rem; border-radius: 8px; overflow-x: auto; font-size: .85rem; }
+  .cta { display: inline-block; margin: .5rem .5rem .5rem 0; padding: .6rem 1rem;
+         border: 1px solid currentColor; border-radius: 8px; text-decoration: none; font-weight: 600; }
+  .box { border: 1px solid #8884; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+  .warn { font-size: .9rem; opacity: .85; }
+  footer { margin-top: 3rem; font-size: .8rem; opacity: .7; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; display: block; overflow-x: auto; }
+  th, td { text-align: left; padding: .45rem .7rem; border-bottom: 1px solid #8884; vertical-align: top; }
+</style>
+</head>
+<body>
+
+<h1>CMP 170HX Tester</h1>
+<p><strong>A free, bootable USB drive that tests an NVIDIA CMP 170HX in about 4 minutes, before you pay for
+it.</strong> Plug in the card, start the PC, and the test runs by itself. It unlocks the memory, checks nearly all
+of it, counts the working cores, and shows <strong>BUY, SKIP or RETEST</strong> with a score. Nothing permanent is
+changed on the card.</p>
+
+<p>
+<a class="cta" href="https://github.com/dconsorte/cmp170hx-tester">Get it on GitHub</a>
+<a class="cta" href="https://github.com/dconsorte/cmp170hx-tester/blob/main/DISCLAIMER.md">Read the disclaimer</a>
+</p>
+
+<div class="box warn">
+<p><strong>Use at your own risk.</strong> Making the drive <strong>erases a USB drive</strong>, and it runs an
+unofficial, modified NVIDIA driver. A pass is not a guarantee, a failure is not proof against a seller, and BUY is
+not advice. There is no warranty and no liability for damaged hardware, lost data or bad purchases. By using it you
+accept the full <a href="https://github.com/dconsorte/cmp170hx-tester/blob/main/DISCLAIMER.md">disclaimer</a>.</p>
+</div>
+
+<h2>What the result looks like</h2>
+<p>Sample output for an 8 GB model that could reach 80 GB:</p>
+<pre>==================================================================
+   BUY    SCORE 91/100  GRADE A
+==================================================================
+ Card ............... CMP 170HX 8GB model, serial (hidden)
+ Usable memory now .. 64 GB, all but a little checked
+ Possible memory .... 80 GB  (needs a fuse burn; the extra 16 GB is UNTESTED)
+ Memory sections .... 8 on, 2 dead, of 12
+ SMs working now .... 74
+ SMs possible ....... up to 108  (needs a fuse burn; the rest are UNTESTED)
+ Memory check ....... PASS, 431 passes over 63.08 GB
+ Peaks .............. core 55 C, memory 69 C, 214 W
+
+ CARDS SO FAR, best first (1)
+  #  label      result  score  GB now  GB max    SM/max
+  1&gt; box 1      BUY      91 A      64      80    74/108
+</pre>
+
+<h2>What it checks</h2>
+<table>
+<tr><th>Step</th><th>Time</th><th>What it does</th></tr>
+<tr><td>Size and SMs</td><td>Seconds</td><td>Reads the fuses, and confirms the unlocked memory size and working SMs</td></tr>
+<tr><td>Memory check</td><td>2 minutes</td><td>Fills nearly all the memory with patterns and reads it back, hundreds of times</td></tr>
+<tr><td>Stress test</td><td>90 seconds, optional</td><td>Runs compute and memory together</td></tr>
+</table>
+<p>Testing several cards? It ranks them best first and saves a spreadsheet. Cards that could reach 80 GB always rank
+above 64 GB cards, and more SMs score higher.</p>
+
+<h2>What you need</h2>
+<ul>
+<li>A PC with an M.2 or PCIe slot and its own video output. A mini PC works well.</li>
+<li>Any USB drive of 8 GB or more, which will be erased. 16 GB or more is the safer choice.</li>
+<li>An M.2 to PCIe adapter if you use an M.2 slot, and a power supply with an 8-pin EPS (CPU-style) cable.</li>
+<li>A strong fan. The CMP 170HX has none of its own.</li>
+</ul>
+
+<h2>Make the USB drive</h2>
+<p>On an Ubuntu or Debian PC with internet:</p>
+<pre>git clone https://github.com/dconsorte/cmp170hx-tester &amp;&amp; cd cmp170hx-tester &amp;&amp; sudo ./build-usb.sh</pre>
+<p>The script lists your USB drives with what is on them, and suggests the smallest one with few or no files. Nothing is
+erased until you confirm.</p>
+<p>Allow about an hour on a small PC. Turn Secure Boot off, start from the drive, and the test begins. Full steps are
+in the <a href="https://github.com/dconsorte/cmp170hx-tester#readme">README</a>.</p>
+
+<h2>Frequently asked questions</h2>
+
+<h3>How do I test a CMP 170HX before buying it?</h3>
+<p>Meet the seller with this USB drive, a mini PC, an M.2 to PCIe adapter, a power supply and a fan. Test the card before you pay. If you can't meet, ask for a CMP 170HX Fuse Check report, but remember that a screenshot can be faked, and use a payment method with buyer protection.</p>
+
+<h3>Do I need a special PC, or does any Linux PC work?</h3>
+<p>The drive starts its own small Linux system, so the PC you test on can have any operating system, or none. It needs a 64-bit Intel or AMD processor, UEFI start-up with Secure Boot off, a free M.2 or PCIe slot, and its own video output. Some BIOSes can't map a card with this much memory, so try it with one card before a big visit. You need an Ubuntu or Debian PC only once, to make the drive.</p>
+
+<h3>How much memory does a CMP 170HX really have?</h3>
+<p>The 8 GB model has 64 GB once its memory is unlocked in software, and some cards can reach 80 GB after a permanent fuse burn. The 10 GB model has 40 GB unlocked. 48 GB is unproven.</p>
+
+<h3>Can it test the extra 16 GB on an 80 GB CMP 170HX?</h3>
+<p>Not on an unmodified card. That memory is switched off until its fuses are burned, so the possible size is a rating read from the fuses, not a test.</p>
+
+<h3>Can a CMP 170HX reach 96 GB?</h3>
+<p>Don't count on it. One lab that modifies these cards says none has reached 96 GB, and every card it read had two dead memory sections.</p>
+
+<h3>Does a pass mean the card is good?</h3>
+<p>It means the test found no fault in a few minutes. It catches clearly bad cards, not every weak one. Run a much longer test before you rely on a card.</p>
+
+<h3>Does the tester change the card?</h3>
+<p>Nothing it does survives a power-off. It does not burn fuses, flash firmware or glitch the card.</p>
+
+<h3>Which power cable does a CMP 170HX need?</h3>
+<p>One 8-pin EPS (CPU-style) cable. A PCIe graphics card plug can damage it. The card also needs a strong external fan, because it has none of its own.</p>
+
+<h2>What has been tested so far</h2>
+<p>One real 8 GB model in an Intel N100 mini PC: the 64 GB size, 74 SMs, the fuse reading and the memory check all
+worked. The 10 GB model, modified cards and the stress test haven't been tried on real hardware yet. Please
+<a href="https://github.com/dconsorte/cmp170hx-tester/issues">report your results</a>.</p>
+
+<h2>Related CMP 170HX tools</h2>
+<ul>
+<li><a href="https://dconsorte.github.io/cmp170hx-fuse-check/">CMP 170HX Fuse Check</a>: a read-only report a seller
+can send you, with no load on the card.</li>
+<li><a href="https://github.com/dconsorte/cmpunlocker-gen2">CMP 170HX Gen2 fix</a>: for cards stuck at PCIe Gen1.</li>
+</ul>
+
+<h2>Support this project</h2>
+<p>If this saved you from a bad card, a small sponsorship or a coffee helps pay for testing on more hardware.</p>
+<p>
+<a class="cta" href="https://github.com/sponsors/dconsorte">Sponsor on GitHub</a>
+<a class="cta" href="https://buymeacoffee.com/consorte">Buy Me a Coffee</a>
+</p>
+
+<footer>
+Provided "AS IS", with no warranty and no liability. See the <a href="https://github.com/dconsorte/cmp170hx-tester/blob/main/DISCLAIMER.md">disclaimer</a>.
+Tester MIT licensed, driver patches GPL-2.0. Built on community work: see the
+<a href="https://github.com/dconsorte/cmp170hx-tester/blob/main/CREDITS.md">credits</a>. Not affiliated with NVIDIA or any marketplace.
+</footer>
+
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "CMP 170HX Tester",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "Linux (bootable USB drive)",
+  "description": "Free bootable USB tester for the NVIDIA CMP 170HX. In about 4 minutes it checks the unlocked 40 or 64 GB of memory, counts working cores (SMs), shows 80 GB potential, and scores the card BUY, SKIP or RETEST.",
+  "url": "https://dconsorte.github.io/cmp170hx-tester/",
+  "downloadUrl": "https://github.com/dconsorte/cmp170hx-tester",
+  "license": "https://github.com/dconsorte/cmp170hx-tester/blob/main/LICENSE",
+  "author": {
+   "@type": "Person",
+   "name": "dconsorte",
+   "url": "https://github.com/dconsorte"
+  },
+  "offers": {
+   "@type": "Offer",
+   "price": "0",
+   "priceCurrency": "USD"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "How do I test a CMP 170HX before buying it?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Meet the seller with this USB drive, a mini PC, an M.2 to PCIe adapter, a power supply and a fan. Test the card before you pay. If you can't meet, ask for a CMP 170HX Fuse Check report, but remember that a screenshot can be faked, and use a payment method with buyer protection."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Do I need a special PC, or does any Linux PC work?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "The drive starts its own small Linux system, so the PC you test on can have any operating system, or none. It needs a 64-bit Intel or AMD processor, UEFI start-up with Secure Boot off, a free M.2 or PCIe slot, and its own video output. Some BIOSes can't map a card with this much memory, so try it with one card before a big visit. You need an Ubuntu or Debian PC only once, to make the drive."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "How much memory does a CMP 170HX really have?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "The 8 GB model has 64 GB once its memory is unlocked in software, and some cards can reach 80 GB after a permanent fuse burn. The 10 GB model has 40 GB unlocked. 48 GB is unproven."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Can it test the extra 16 GB on an 80 GB CMP 170HX?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Not on an unmodified card. That memory is switched off until its fuses are burned, so the possible size is a rating read from the fuses, not a test."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Can a CMP 170HX reach 96 GB?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Don't count on it. One lab that modifies these cards says none has reached 96 GB, and every card it read had two dead memory sections."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Does a pass mean the card is good?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "It means the test found no fault in a few minutes. It catches clearly bad cards, not every weak one. Run a much longer test before you rely on a card."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Does the tester change the card?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Nothing it does survives a power-off. It does not burn fuses, flash firmware or glitch the card."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Which power cable does a CMP 170HX need?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "One 8-pin EPS (CPU-style) cable. A PCIe graphics card plug can damage it. The card also needs a strong external fan, because it has none of its own."
+    }
+   }
+  ]
+ }
+]
+</script>
+</body>
+</html>

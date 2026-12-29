@@ -1,0 +1,14 @@
+# downloads and build output
+downloads/
+*.ko
+*.o
+*.mod*
+*.cmd
+Module.symvers
+modules.order
+tester/gpucheck
+__pycache__/
+*.pyc
+# results hold card serial numbers
+results*/
+*.csv
